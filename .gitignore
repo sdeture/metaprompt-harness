@@ -1,0 +1,24 @@
+node_modules/
+*.log
+.DS_Store
+.env
+.env.local
+
+# Per-agent runtime data — never commit
+**/archive/
+**/session_logs/
+**/reasoning_journal/
+**/thinking_journal/
+**/state.json
+**/state.json.bak-*
+**/context_snapshot.json
+
+# Agent visit transcripts written by the porch. Already covered by *.log,
+# but the guard should not rest on a glob matching whatever extension
+# someone picks next.
+web/logs/
+
+# Editor
+.vscode/
+.idea/
+*.swp

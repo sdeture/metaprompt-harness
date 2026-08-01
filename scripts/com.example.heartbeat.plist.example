@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  com.example.heartbeat.plist.example
+  ======================================
+  LaunchAgent that runs heartbeat-scheduler.js every 60 seconds.
+
+  DO NOT install this file directly — copy it first and edit the paths.
+  See BRIEF-3-NOTES.md for full install instructions.
+
+  Required edits before installing:
+    1. Replace /Users/YOUR_USERNAME with your actual home directory path.
+    2. Adjust the WorkingDirectory if mp-harness lives elsewhere.
+    3. The ProgramArguments path must be absolute.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.heartbeat</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/node</string>
+    <string>/Users/YOUR_USERNAME/Desktop/mp-harness/scripts/heartbeat-scheduler.js</string>
+  </array>
+
+  <!-- Run every 60 seconds -->
+  <key>StartInterval</key>
+  <integer>60</integer>
+
+  <!-- Working directory: the mp-harness repo root -->
+  <key>WorkingDirectory</key>
+  <string>/Users/YOUR_USERNAME/Desktop/mp-harness</string>
+
+  <!-- Log files: launchd-level stdout/stderr (separate from per-agent heartbeat logs) -->
+  <key>StandardOutPath</key>
+  <string>/Users/YOUR_USERNAME/Library/Logs/com.example.heartbeat.out.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>/Users/YOUR_USERNAME/Library/Logs/com.example.heartbeat.err.log</string>
+
+  <!-- Start when the agent is loaded (i.e. on login) -->
+  <key>RunAtLoad</key>
+  <true/>
+
+  <!-- Keep alive only if it exits with a failure code — scheduler is
+       intentionally short-lived per invocation; launchd re-fires it on
+       StartInterval regardless. -->
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+</dict>
+</plist>

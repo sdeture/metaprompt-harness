@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>the porch</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <h1>the porch</h1>
+    <ul id="agent-list"></ul>
+    <footer id="sidebar-foot">127.0.0.1 only · one process per home</footer>
+  </aside>
+
+  <main id="main">
+    <div id="empty-state">pick a agent from the sidebar</div>
+
+    <div id="agent-view" hidden>
+      <header id="agent-header">
+        <div id="agent-title">
+          <span id="agent-name"></span>
+          <span id="agent-substatus"></span>
+        </div>
+        <div id="agent-actions">
+          <button id="btn-visit" class="action">visit</button>
+          <button id="btn-resume" class="action">resume</button>
+          <input id="resume-n" type="number" min="1" placeholder="N" title="rounds before the next pause">
+          <button id="btn-resume-n" class="action">resume N</button>
+          <button id="btn-quit" class="action danger">quit</button>
+        </div>
+      </header>
+
+      <nav id="tabs">
+        <button class="tab active" data-tab="conversation">Conversation</button>
+        <button class="tab" data-tab="files">Home Files</button>
+      </nav>
+
+      <section id="tab-conversation">
+        <div id="transcript"></div>
+        <div id="composer">
+          <div id="composer-meta">
+            <label>from</label>
+            <input id="sender" value="operator (web)">
+            <span id="composer-note">delivered at their next boundary · shift+enter for a newline</span>
+          </div>
+          <div id="composer-row">
+            <textarea id="message" rows="3" placeholder="write to them…"></textarea>
+            <button id="btn-send" class="action primary">send</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-files" hidden>
+        <div id="files-list"></div>
+        <div id="file-editor" hidden>
+          <div id="file-editor-head">
+            <span id="file-path"></span>
+            <span id="file-note"></span>
+            <button id="btn-save-file" class="action primary">save</button>
+          </div>
+          <textarea id="file-content" spellcheck="false"></textarea>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" hidden></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+{
+  "agentName": "ExampleAgent",
+  "operatorName": "operator",
+  "metapromptsDir": "./metaprompts",
+  "systemPromptDir": "./SystemPrompt",
+  "archiveDir": "./archive",
+  "sessionLogDir": "./session_logs",
+  "statePath": "./state.json",
+  "context": {
+    "unit": "tokens",
+    "ceiling": 50000,
+    "floor": 30000
+  },
+  "continuity": {
+    "enabled": true,
+    "source": "session_logs",
+    "filePath": null,
+    "maxTokens": 25000
+  },
+  "defaultModel": {
+    "provider": "openrouter",
+    "modelId": "anthropic/claude-opus-4.8",
+    "temperature": 1.0,
+    "maxTokens": null,
+    "reasoning": "high",
+    "caching": "auto"
+  },
+  "promptsBeforePause": 10,
+  "tools": {
+    "allowlist": [
+      "read",
+      "write",
+      "edit",
+      "glob",
+      "grep",
+      "chat_send",
+      "pause_for_operator",
+      "rest_the_wheel"
+    ]
+  },
+  "maxToolIterations": 20
+}

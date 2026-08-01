@@ -1,0 +1,52 @@
+{
+  "name": "metaprompt-harness",
+  "version": "0.1.0",
+  "description": "A runtime for long-running LLM agents that author their own prompts.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "mph": "./src/index.js",
+    "metaprompt-harness": "./src/index.js"
+  },
+  "files": [
+    "src/",
+    "web/",
+    "scripts/",
+    "examples/",
+    "docs/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node src/index.js",
+    "init": "node src/index.js init",
+    "porch": "node web/server.js",
+    "test": "MPH_QUIET=1 node --test --test-concurrency=1 test/*.test.js"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "agents",
+    "llm",
+    "harness",
+    "metaprompt",
+    "autonomous",
+    "openai-compatible"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdeture/metaprompt-harness.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sdeture/metaprompt-harness/issues"
+  },
+  "homepage": "https://github.com/sdeture/metaprompt-harness#readme",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "js-yaml": "^4.1.0"
+  }
+}
