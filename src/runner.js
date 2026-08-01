@@ -14,7 +14,7 @@
 
 import { readFile, readdir, stat } from "fs/promises";
 import { join } from "path";
-import { callProvider } from "./providers/index.js";
+import { callProvider, resolveProvider } from "./providers/index.js";
 import { ContextBuffer } from "./context.js";
 import { Archive } from "./archive.js";
 import { SessionLog } from "./session-log.js";
@@ -178,6 +178,23 @@ export class Runner {
           `code does not register. Check you are running the intended harness ` +
           `(see the "▸ code:" line above), not a stale/legacy copy.`
       );
+    }
+    // Same reasoning as the allowlist above, applied to the provider. A
+    // missing API key or a provider with no baseUrl is deterministic: it
+    // cannot succeed on retry, so letting the run loop treat it as a
+    // transient cycle failure burns the whole failure budget and then exits
+    // as if the beat had merely finished. Resolve every model the config
+    // can reach, once, and fail loudly at startup instead.
+    const modelsToCheck = this.config.models?.length
+      ? this.config.models
+      : [this.config.defaultModel];
+    for (const m of modelsToCheck) {
+      try {
+        resolveProvider(m.provider, this.config.providers);
+      } catch (err) {
+        const which = m.label ? ` (roster entry '${m.label}')` : "";
+        throw new Error(`${err.message}${which}`);
+      }
     }
     // Provider call bound to the current config's providers. Centralized so
     // both the cycle's operations and the response loop share one seam — and
@@ -519,7 +536,7 @@ export class Runner {
         // After maxCycleFailures consecutive failures, stop cycling and open
         // the conversation state instead: it idles cheaply (inbox polling
         // only, no API calls), stays reachable via Inbox/direct/ sentinels
-        // even with no TTY, and leaves a human/co-guardian decision — not a
+        // even with no TTY, and leaves the decision to a human — not a
         // hot loop — as the path forward.
         this._cycleFailureStreak++;
         const maxFailures = this.config.maxCycleFailures ?? 3;
@@ -651,6 +668,7 @@ export class Runner {
       `rounds mode — ${this.roundsMode} round(s) = ${target} cycle(s), then sleep.`,
     );
     let completed = 0;
+    this.roundsCompleted = 0;
     while (!this.shouldStop && completed < target) {
       await this._applyReloadIfPending();
 
@@ -658,6 +676,7 @@ export class Runner {
         await this._oneCycle();
         this._cycleFailureStreak = 0;
         completed++;
+        this.roundsCompleted = completed;
       } catch (err) {
         printError(err);
         this._cycleFailureStreak++;
@@ -919,7 +938,7 @@ export class Runner {
     this.state = advance(this.state, this.metaprompts.length);
     await saveState(this.config.statePath, this.state);
 
-    // Publish a vitals snapshot so the vitals tool can read it (Index: "some
+    // Publish a vitals snapshot so the vitals tool can read it (an agent
     // of my own vital signs are invisible from inside"). cyclesToday resets
     // when the wall-clock date rolls over.
     const vitalsToday = new Date().toDateString();
@@ -1513,4 +1532,14 @@ export async function run(configPath, options = {}) {
   const runner = new Runner(configPath, options);
   await runner.init();
   await runner.run();
+  // Report what a scheduled beat actually accomplished. A --rounds run that
+  // completes zero cycles used to exit 0, which is indistinguishable from a
+  // healthy beat to anything watching — the exact silent-failure shape this
+  // harness is otherwise built to prevent. The caller turns this into an
+  // exit code; a positive assertion of work beats "no error".
+  return {
+    rounds: runner.roundsMode ?? null,
+    completed: runner.roundsCompleted ?? null,
+    target: runner.roundsMode ? runner.roundsMode * runner.metaprompts.length : null,
+  };
 }

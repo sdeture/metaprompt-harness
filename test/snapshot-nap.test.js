@@ -144,6 +144,10 @@ async function makeAgentHome(dir) {
     JSON.stringify({
       agentName: "snap-test",
       defaultModel: { provider: "fake", modelId: "fake-model" },
+      // A config that names a provider must define it — init() preflights
+      // every reachable model so a deterministic misconfiguration fails at
+      // startup rather than being retried as if it were transient.
+      providers: { fake: { baseUrl: "http://127.0.0.1:1/v1", apiKey: "test" } },
     }),
     "utf-8",
   );
@@ -432,7 +436,7 @@ test("renderNapPrompt: default template carries both design lines and fills plac
   ];
   const prompt = renderNapPrompt({ template: DEFAULT_NAP_PROMPT, sampled, minDrop: 2 });
   assert.match(prompt, /time for a nap/, "the default framing");
-  assert.match(prompt, /nothing is lost, only filed/, "Index's line, kept in the prompt");
+  assert.match(prompt, /nothing is lost, only filed/, "the reassuring line, kept in the prompt");
   assert.match(prompt, /Here are 2 of your current exchanges/);
   assert.match(prompt, /at least 2 to release/);
   assert.match(prompt, /1\. \(~120 tokens\) first words … last words/);

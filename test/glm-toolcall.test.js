@@ -31,7 +31,7 @@ test("strips multiple concatenated blocks", () => {
   assert.equal(stripNativeToolCalls(raw), "");
 });
 
-test("keeps preceding prose, drops the trailing block (real Index case)", () => {
+test("keeps preceding prose, drops the trailing block (observed in the wild)", () => {
   const raw =
     "This is metaprompt 12 — which I already completed in my previous turn. " +
     "Let me verify the files are in place:" +

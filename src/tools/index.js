@@ -78,7 +78,11 @@ export function truncateToolResult(text, maxChars = DEFAULT_MAX_RESULT_CHARS) {
  * @param {{operatorName?: string}} [ctx] - deployment context
  */
 export function getDefinitions(allowlist, ctx = {}) {
-  const list = allowlist?.length ? allowlist : Object.keys(ALL);
+  // An ARRAY is authoritative, even when empty — `[]` means no tools.
+  // Only an absent/undefined allowlist means "everything". The truthiness
+  // test this replaced silently granted all 11 tools, `bash` included, to
+  // any config that wrote `"allowlist": []` to lock the agent down.
+  const list = Array.isArray(allowlist) ? allowlist : Object.keys(ALL);
   const defs = [];
   const seen = new Set();
   for (const rawName of list) {

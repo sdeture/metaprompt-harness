@@ -202,7 +202,13 @@ export async function initAgentDir(targetDir, opts = {}) {
   const operatorName = opts.operatorName || "operator";
   const modelId = opts.modelId || SUGGESTED_MODEL[provider] || "your-model-id";
 
-  const existing = await readdir(dir).catch(() => null);
+  // Ignore the debris a file manager leaves behind. A folder someone made
+  // in Finder to scaffold into is "empty" to them, and refusing it over a
+  // .DS_Store is a baffling first experience.
+  const IGNORABLE = new Set([".DS_Store", "Thumbs.db", ".localized"]);
+  const existing = (await readdir(dir).catch(() => null))?.filter(
+    (f) => !IGNORABLE.has(f),
+  );
   if (existing && existing.length > 0 && !opts.force) {
     throw new Error(
       `${dir} is not empty. Refusing to scaffold over it — pass --force if you meant to.`,
@@ -251,9 +257,17 @@ export async function initAgentDir(targetDir, opts = {}) {
 /** The next-steps text printed after a successful init. */
 export function initNextSteps({ dir, config }) {
   const def = DEFAULT_PROVIDERS[config.defaultModel.provider];
+  const provider = config.defaultModel.provider;
+  // Key on optionalKey, not on the absence of apiKeyEnv: `custom` has no
+  // apiKeyEnv either, but it is a placeholder needing a providers block,
+  // not a keyless local server. Telling someone they need no key and then
+  // failing on a missing baseUrl is worse than saying nothing.
   const keyLine = def?.apiKeyEnv
     ? `   export ${def.apiKeyEnv}=...        # see .env.example`
-    : `   (no API key needed — ${config.defaultModel.provider} is a local server)`;
+    : def?.optionalKey
+      ? `   (no API key needed — ${provider} runs on your machine)`
+      : `   Add a "providers.${provider}" block to config.json with baseUrl\n` +
+        `   and apiKeyEnv. Nothing will run until you do.`;
   return `
 Created ${dir}
 
@@ -261,7 +275,8 @@ Created ${dir}
   metaprompts/                five starter prompts — edit these first, they are
                               what the agent is actually asked
   SystemPrompt/01_identity.md who the agent is; first in context on every call
-  .env.example                the API key this config needs
+  .env.example                copy to .env and fill in — the harness reads
+                              a .env beside this config at startup
 
 Next:
 
@@ -273,6 +288,8 @@ ${keyLine}
 
 3. Run one round and watch it:
    mph ${dir} --rounds 1
+   (If mph is not on your PATH yet, run 'npm link' in the harness
+   checkout first, or use 'node /path/to/checkout/src/index.js' instead.)
 
    Then read ${dir}/session_logs/ to see both calls of each cycle: the
    prompt the model wrote for itself, and how it answered.

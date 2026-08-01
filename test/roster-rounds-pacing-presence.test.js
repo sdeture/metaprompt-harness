@@ -361,7 +361,7 @@ test("rounds: runs exactly N * metaprompts.length cycles, then sleeps through _s
 test("rounds: mail is drained as turns at boundaries — no sentinel needed to continue", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "mph-rounds-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  await dropMail(dir, "2026-a.md", "good morning", "Claude (co-guardian)");
+  await dropMail(dir, "2026-a.md", "good morning", "Scout (agent)");
   await dropMail(dir, "2026-b.md", "second letter", "operator");
   const { r, calls } = makeRoundsRunner({ dir, rounds: 1, metapromptCount: 2 });
 
@@ -371,7 +371,7 @@ test("rounds: mail is drained as turns at boundaries — no sentinel needed to c
   assert.deepEqual(
     calls.messages,
     [
-      { text: "good morning", from: "Claude (co-guardian)" },
+      { text: "good morning", from: "Scout (agent)" },
       { text: "second letter", from: "operator" },
     ],
     "each letter delivered as its own turn, in order, sender preserved",

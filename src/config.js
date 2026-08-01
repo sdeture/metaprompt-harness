@@ -94,7 +94,11 @@ export async function loadConfig(configPath) {
     providers: parsed.providers || {},
     promptsBeforePause: parsed.promptsBeforePause ?? 10,
     tools: {
-      allowlist: parsed.tools?.allowlist || ["read", "write", "edit", "bash", "glob", "grep"],
+      // `??`, not `||`: an explicit [] means "this agent gets no tools",
+      // and must not fall through to the default. Getting this wrong is
+      // how a config that reads as locked-down hands over a shell.
+      allowlist:
+        parsed.tools?.allowlist ?? ["read", "write", "edit", "bash", "glob", "grep"],
       // Per-result size cap (chars) applied in tools/execute(); <= 0 disables.
       // Guards against one uncapped result outgrowing the whole context
       // window — see the note in src/tools/index.js for why this exists.

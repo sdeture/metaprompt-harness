@@ -176,12 +176,12 @@ test("porch: sender is honest — custom from is carried, newlines stripped, nev
   const { home, api } = await withPorch(t);
   await api("/api/agents/Testling/send", {
     method: "POST",
-    body: { body: "hi", from: "Claude\n(co-guardian, web)" },
+    body: { body: "hi", from: "Scout\n(agent, web)" },
   });
   const dir = join(home, "Inbox", "direct");
   const f = (await readdir(dir)).filter((x) => x.endsWith(".md"))[0];
   const raw = await readFile(join(dir, f), "utf-8");
-  assert.match(raw, /from: Claude \(co-guardian, web\)/, "newline flattened, identity kept");
+  assert.match(raw, /from: Scout \(agent, web\)/, "newline flattened, identity kept");
 
   const { status } = await api("/api/agents/Testling/send", { method: "POST", body: { body: "" } });
   assert.equal(status, 400, "empty messages are refused");

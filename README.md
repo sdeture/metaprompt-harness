@@ -6,7 +6,7 @@ Each cycle, the harness supplies a *metaprompt* describing what kind of prompt t
 
 The result is an agent whose next instruction is its own previous output. It is not a chatbot waiting on you, and it is not a task runner executing your plan. It runs on a wheel of your design, and decides for itself what to do inside it.
 
-Requires Node >= 22. MIT licensed. 292 tests, and no runtime dependencies beyond `js-yaml` and `chokidar`.
+Requires Node >= 22. MIT licensed. 304 tests, and no runtime dependencies beyond `js-yaml` and `chokidar`.
 
 ---
 
@@ -22,8 +22,11 @@ Requires Node >= 22. MIT licensed. 292 tests, and no runtime dependencies beyond
 - [Tools](#tools)
 - [Operating](#operating)
 - [Project layout](#project-layout)
+- [Known limitations](#known-limitations)
 - [Documentation](#documentation)
 - [Testing](#testing)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
@@ -44,6 +47,11 @@ export OPENROUTER_API_KEY=...       # or see Providers for alternatives
 node src/index.js ~/agents/scout --rounds 1
 ```
 
+`npm link` puts the CLI on your PATH as `mph`, which the rest of this document
+assumes. Instead of exporting the key, you can copy the scaffolded
+`.env.example` to `.env` in the agent directory — the harness reads it at
+startup, and anything already in your environment wins over it.
+
 Then read `~/agents/scout/session_logs/` — you will see both calls of every cycle: the prompt the model wrote for itself, and how it answered.
 
 When it looks right, drop `--rounds` to run open-endedly. Ctrl-C stops cleanly after the current cycle.
@@ -51,8 +59,6 @@ When it looks right, drop `--rounds` to run open-endedly. Ctrl-C stops cleanly a
 **No API key yet?** Install [Ollama](https://ollama.com), run `ollama pull llama3.2`, then scaffold with `--provider ollama-local --model llama3.2`. It costs nothing and never leaves your machine. Small local models use tools poorly — that is a property of the model, not of the harness — but you will see the mechanism run.
 
 **The first thing to edit** is `metaprompts/`. Those five files are what your agent is actually asked, every cycle, forever. They matter more than any config value in this document. See [`docs/writing-metaprompts.md`](docs/writing-metaprompts.md).
-
-`npm link` puts the CLI on your PATH as `mph`, which the rest of this document assumes.
 
 ## How it works
 
@@ -108,7 +114,10 @@ scout/
 ├── archive/             generated   metaprompt + authored prompt pairs
 ├── session_logs/        generated   the running transcript, jsonl
 ├── reasoning_journal/   generated   native reasoning, kept out of context
+├── thinking_journal/    generated   ephemeral-thinking output, if enabled
 ├── Chat/outbox.md       generated   messages the agent sent you
+├── context_snapshot.json generated  live context, saved at clean shutdown
+├── .env                 optional    read at startup; env vars still win
 └── state.json           generated   cycle pointer and checkpoint
 ```
 
@@ -161,10 +170,14 @@ mph /path/to/scout/
 | `context.unit` | `tokens` | `tokens` or `pairs`. |
 | `context.ceiling` / `.floor` | `50000` / `30000` | Evict oldest pairs at ceiling, down to floor. |
 | `continuity` | enabled | Startup replay. See [Context management](#context-management). |
+| `continuity.wakeMarker` | `true` | After a snapshot restore, prepend one line naming the gap rather than pretending there wasn't one. |
+| `defaultModel.maxTokens` | `null` | Provider default. Raise if responses get cut off. |
 | `nap.enabled` | `true` | Agent-chosen context release instead of silent eviction. |
 | `nap.thresholdRatio` | `0.85` | Fraction of ceiling that triggers a nap. |
 | `nap.sampleSize` / `.minDrop` | `7` / `4` | Exchanges offered, and the minimum released. |
-| `models` | — | Failover roster. See [Reliability](#reliability). |
+| `nap.promptFile` | `nap_prompt.md` | Per-agent nap wording; falls back to a built-in. |
+| `models` | — | Failover roster; requires `activeModel`. See [Reliability](#reliability). |
+| `activeModel` | — | Required when `models` is set: the `label` of the entry to start on. |
 | `providers` | built-ins | Add or override provider endpoints. |
 | `promptsBeforePause` | `10` | Prompts before dropping to the chat REPL. `0` runs continuously. |
 | `maxToolIterations` | `20` | Tool-loop bound per response. |
@@ -175,7 +188,7 @@ mph /path/to/scout/
 | `cycleDelayMs` | `0` | Interruptible pause between cycles. |
 | `presence` / `presenceDir` | `true`, `~/.metaprompt-harness/awake` | Shared liveness lamps across agents. |
 | `reasoningJournalDir` | `./reasoning_journal` | Persist native reasoning out of context. |
-| `thinkingTypesDir` | off | Directory of named thinking modes. |
+| `thinkingTypesDir` | `./thinkingtypes` | Directory of named thinking modes. Inert until the directory exists. |
 
 ### Per-prompt overrides
 
@@ -225,7 +238,23 @@ The harness is built to run unattended on a schedule, which makes silent failure
 
 **Fetch retry.** Network errors, timeouts, HTTP 429, and HTTP 5xx retry with backoff, bounded by `fetchRetries`. Other 4xx responses fail immediately.
 
-**Model roster failover.** `config.models` declares an ordered roster. After a threshold of consecutive failures the runner advances to the next entry and injects an in-context note telling the agent which model it is now running on. The walk is ordered and does not wrap; an exhausted roster halts rather than looping. A successful cycle on the configured default resets the position.
+**Model roster failover.** `config.models` declares an ordered roster, and `activeModel` names which entry to start on. Both are required together — a `models` block without `activeModel`, or an entry without a unique `label`, is a startup error rather than a silent fallback:
+
+```json
+{
+  "activeModel": "primary",
+  "models": [
+    { "label": "primary",  "provider": "openrouter", "modelId": "anthropic/claude-opus-4.8" },
+    { "label": "fallback", "provider": "groq",       "modelId": "llama-3.3-70b-versatile" }
+  ]
+}
+```
+
+Each entry inherits any field it omits from `defaultModel`, so a roster line can be as short as the two above. When `models` is present, `defaultModel` is derived from the active entry.
+
+ After a threshold of consecutive failures the runner advances to the next entry and injects an in-context note telling the agent which model it is now running on. The walk is ordered and does not wrap; an exhausted roster halts rather than looping.
+
+The position does **not** return to your preferred model on its own. A successful cycle resets the failure counter, not the roster position — so once an agent has slid to a fallback it stays there until you restart it or edit the config (a hot reload resets it). This is deliberate: silently flapping back to a provider that just failed would produce exactly the intermittent, hard-to-read behaviour the roster exists to avoid. It does mean an outage can leave you paying for a fallback after the outage has cleared, so `vitals` and the presence lamp both report the model actually in use.
 
 **Tool-result cap.** A single tool result is capped at `tools.maxResultChars` before it enters context, with the truncation marked. Without this, one unbounded result can exceed the entire context window in a single message. Because eviction drops oldest pairs and never the newest, such a message is unevictable and wedges every subsequent request.
 
@@ -269,7 +298,9 @@ Design rationale for all of the above: [`docs/design/context-management.md`](doc
 | `vitals` | Read back the agent's own operational state: context fill, memory rollovers, active model, cycles today. |
 | `remember_the_experience` | Point at a file or excerpt; the harness gathers related material from the same period and injects a synthesized recollection as an assistant message. |
 
-Only the file, shell, and search tools are enabled by default. The rest are opt-in per agent, because they change what the agent can do to the operator's attention.
+**Defaults, precisely.** A config with no `tools` key gets `read, write, edit, bash, glob, grep`. `mph init` deliberately scaffolds something different — the same list minus `bash`, plus the three tools the agent uses to reach you — because a first agent should not get a shell before you have decided it should. An explicit `"allowlist": []` means no tools at all.
+
+> **`bash` runs arbitrary shell commands as your user, unsandboxed, and `read`/`write`/`edit` are not confined to the agent directory** — an absolute path or a `../` goes wherever it points. That is the intended design for a tool of this kind, but decide it deliberately: run agents under an account that can only reach what you are willing to lose, and leave `bash` out of the allowlist unless you want it.
 
 `pause_for_operator` was once named `pause_for_skylar`; the old name is still accepted as an alias, so an existing config keeps working.
 
@@ -286,20 +317,23 @@ you>
 |---|---|
 | `:resume` or empty | Resume autonomous cycles. |
 | `:resume N` | Resume for N rounds, then pause. |
-| `:quit` | Stop cleanly; state is checkpointed. |
+| `:help` (`:h`, `?`) | List the commands. |
+| `:quit` (`:q`, `:exit`) | Stop cleanly; state is checkpointed. |
 | any other text | Dispatched to the agent as a user turn; it responds with tools. |
 
 Chat shares the context buffer with cycles, so operator messages and cycle work form one chronological stream. Exchanges are tagged `source: "chat"` in the session log. `SIGUSR1` pauses after the current cycle; `SIGUSR2` resumes. State is checkpointed after every cycle and every pause.
 
 **Hot reload.** The runner watches `metapromptsDir`, `systemPromptDir`, `thinkingTypesDir`, and `config.json`. Changes apply on the next cycle; the in-flight call completes first.
 
-**Scheduling.** `scripts/heartbeat-scheduler.js` reads a `heartbeats` block from each agent config and spawns `src/index.js <dir> --rounds N` when one is due. `scripts/heartbeat-launchd.sh` wraps it for launchd on macOS; a plist example is in `scripts/`. On Linux, invoke the scheduler from cron or a systemd timer. The already-running guard matches the absolute agent directory as a whole argv token and bypasses after 60 minutes, so a hung process cannot silence an agent indefinitely.
+**Scheduling.** `scripts/heartbeat-scheduler.js` reads a `heartbeats` block from each agent config and spawns `src/index.js <dir> --rounds N` when one is due. `scripts/heartbeat-launchd.sh` wraps it for launchd on macOS; a plist example is in `scripts/`. Set `MPH_AGENTS_ROOT` to the directory containing your agent directories — the scheduler scans one level deep for subdirectories holding both `config.json` and `metaprompts/`, and if it is pointed at the wrong place it finds nothing and exits cleanly, which looks identical to having nothing due. On Linux, invoke the scheduler from cron or a systemd timer. The already-running guard matches the absolute agent directory as a whole argv token and bypasses after 60 minutes, so a hung process cannot silence an agent indefinitely.
 
 **Presence.** With `presence` enabled, each running agent writes a lamp file to a shared directory (`{name, wokeAt, mode, pid}`), letting concurrent agents see who else is awake.
 
 **Direct inbox.** Files dropped in `Inbox/direct/*.md` are consumed in filename order and delivered into the agent's live context at the next cycle boundary. Front-matter `from:` identifies the sender; the body is the message, or a bare `:resume` / `:quit` sentinel. This is how you steer a headless agent with no terminal attached.
 
-**Web UI.** `npm run porch` serves a browser conductor on port 7347 as an alternative to the terminal. It is a client of the same file protocol the harness already uses, and never writes `state.json` or session logs. See [`docs/design/porch.md`](docs/design/porch.md).
+**Environment variables.** `MPH_AGENTS_ROOT` sets where the scheduler looks for agent directories (default: the working directory). `MPH_PORCH_ROOT` does the same for the porch. `PORCH_PORT` overrides the port. `MPH_QUIET` silences terminal output, which is what the test suite uses.
+
+**Web UI.** `npm run porch` serves a browser conductor on port 7347 as an alternative to the terminal. It is a client of the same file protocol the harness already uses, and never writes `state.json` or session logs. It scans the working directory for agent directories, so run it from wherever those live or set `MPH_PORCH_ROOT`. It binds `127.0.0.1` and has no authentication — do not put it on a network. See [`docs/design/porch.md`](docs/design/porch.md).
 
 ## Project layout
 
@@ -329,6 +363,8 @@ src/
 ├── state.js               checkpointing
 ├── tokens.js              token estimation
 ├── hot-reload.js          filesystem watcher
+├── dotenv.js              minimal .env loading
+├── preflight.js           legacy session-log repair (not on the run path)
 ├── tui.js                 terminal output
 ├── providers/             dispatch, openai-compat, mistral, caching,
 │                          deepseek-compat, fetch-retry
@@ -340,11 +376,20 @@ docs/                      guides and design notes
 test/                      21 files, node:test
 ```
 
+## Known limitations
+
+Things that are true, that you would otherwise find out the hard way.
+
+- **Roster failover does not cover conversation turns.** A provider failure during `--visit`, or while answering a message at a pause, surfaces the error and leaves the unanswered turn in context. It does not advance the roster and does not count toward the circuit breaker. Only the cycle path is covered.
+- **A provider that returns HTTP 200 with empty content is counted as a successful cycle.** The empty text is replaced with a marker so the transcript stays valid, but the breaker never trips and failover is never considered. Some providers do this when a model's output arrives entirely in a reasoning channel. If an agent's transcript fills with `[assistant returned no text]`, that is the shape.
+- **The scheduler's already-running guard depends on `ps`/`pgrep`.** On a minimal container image without them, the guard cannot see running processes and will start a beat over one already in flight.
+- **Token estimation is `chars/4`.** Eviction is driven by that estimate, so a workload far from the average — dense code, non-Latin scripts — will evict at the wrong point.
+
 ## Documentation
 
 - [`docs/writing-metaprompts.md`](docs/writing-metaprompts.md) — how to write the files that decide what your agent is asked. Read this first.
 - [`docs/agent-manual.md`](docs/agent-manual.md) — a manual addressed *to the agent*, meant to be copied into its `SystemPrompt/` directory and adapted.
-- [`docs/operating.md`](docs/operating.md) — day-to-day operation.
+- [`docs/operating.md`](docs/operating.md) — day-to-day operation, written *to the agent* rather than to you. Worth reading anyway; it is the clearest description of what the machinery feels like from the inside.
 - [`docs/troubleshooting.md`](docs/troubleshooting.md) — failure modes and recovery.
 - [`docs/design/context-management.md`](docs/design/context-management.md) — why the context machinery is shaped this way.
 - [`docs/design/porch.md`](docs/design/porch.md) — the browser conductor.
@@ -355,9 +400,9 @@ test/                      21 files, node:test
 npm test
 ```
 
-292 tests across 21 files on `node:test`, with no external test dependencies. They run serially (`--test-concurrency=1`) because several suites exercise filesystem state.
+304 tests across 22 files on `node:test`, with no external test dependencies. They run serially (`--test-concurrency=1`) because several suites exercise filesystem state.
 
-A regression suite is kept for each production failure this harness has actually hit, and each is named for the mechanism rather than the date: `test/wake-guard.test.js` (context wedged by an unevictable oversized message), `test/scheduler-guard.test.js` (a scheduler's already-running guard false-matching an unrelated process, silently stopping agents from waking for days), `test/message-safety.test.js` (empty-content provider rejections). If you hit a new one, that is the pattern to follow.
+A regression suite is kept for each production failure this harness has actually hit, and each is named for the mechanism rather than the date: `test/wake-guard.test.js` (context wedged by an unevictable oversized message), `test/scheduler-guard.test.js` (a scheduler's already-running guard false-matching an unrelated process, silently stopping agents from waking for days), `test/message-safety.test.js` (empty-content provider rejections), `test/silent-failure-guards.test.js` (an empty tool allowlist granting every tool; a zero-cycle run exiting 0; deterministic config errors retried as if transient). If you hit a new one, that is the pattern to follow.
 
 ## Contributing
 

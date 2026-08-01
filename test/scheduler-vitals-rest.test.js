@@ -1,5 +1,5 @@
 /**
- * Tests for BRIEF-3: heartbeat-scheduler, vitals tool, rest_the_wheel tool.
+ * Tests for the heartbeat scheduler, the vitals tool, and rest_the_wheel.
  *
  * House invariants:
  *   - node:test only, tmp dirs for all I/O

@@ -9,7 +9,7 @@
  *
  * Message file format:
  *   ---
- *   from: Claude (co-guardian)
+ *   from: Scout (agent)
  *   ---
  *   The message body. Everything after the frontmatter.
  *

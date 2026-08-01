@@ -15,6 +15,7 @@ import { fileURLToPath } from "url";
 import { stat } from "fs/promises";
 import { run } from "./runner.js";
 import { initAgentDir, initNextSteps } from "./init.js";
+import { loadDotEnv } from "./dotenv.js";
 import { DEFAULT_PROVIDERS } from "./providers/index.js";
 
 // The directory this code actually lives in. Printed at startup so a stale
@@ -81,10 +82,26 @@ async function main() {
     configPath = resolve(configPath, "config.json");
   }
 
+  // A .env beside the agent directory, then one beside the config file if
+  // they differ. Neither overwrites an already-exported variable.
+  const agentDir = dirname(configPath);
+  const applied = await loadDotEnv(resolve(agentDir, ".env"));
+  if (applied.length > 0) {
+    console.log(`▸ .env: loaded ${applied.length} var(s) from ${agentDir}/.env`);
+  }
+
   console.log(`▸ code: ${HARNESS_ROOT}`);
 
   try {
-    await run(configPath, { visit, rounds });
+    const result = await run(configPath, { visit, rounds });
+    // Non-zero when a scheduled beat did no work at all, so cron/launchd
+    // and any wrapper can tell "ran and did nothing" from "ran and worked".
+    if (result?.rounds && result.completed === 0) {
+      console.error(
+        `✗ rounds run completed 0 of ${result.target} cycle(s) — exiting non-zero.`,
+      );
+      process.exitCode = 1;
+    }
   } catch (err) {
     console.error("Fatal:", err.message || err);
     if (err.stack && process.env.DEBUG) console.error(err.stack);
@@ -113,8 +130,17 @@ async function runInit(argv) {
       opts.force = true;
     } else if (takesValue[a.split("=")[0]]) {
       const [flag, inline] = a.includes("=") ? a.split(/=(.*)/s) : [a, null];
+      // Only the `=` form may carry a value that looks like a flag. In the
+      // space-separated form, consuming a `--`-prefixed token silently
+      // produces an agent literally named "--force" while dropping the
+      // flag the user meant — so refuse it and say which value is missing.
+      const next = argv[i + 1];
+      if (inline == null && (next == null || /^--/.test(next))) {
+        console.error(`${flag} requires a value`);
+        process.exit(1);
+      }
       const value = inline ?? argv[++i];
-      if (value == null || value === "") {
+      if (value === "") {
         console.error(`${flag} requires a value`);
         process.exit(1);
       }

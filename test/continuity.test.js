@@ -597,7 +597,7 @@ test("loadInitialContext: full tool-loop replay survives reshape", async () => {
           role: "tool",
           tool_call_id: "call_1",
           tool_name: "read",
-          result: "# mp-harness\n",
+          result: "# metaprompt-harness\n",
         }),
         JSON.stringify({ role: "assistant", content: "Got it." }),
       ].join("\n") + "\n",
@@ -615,7 +615,7 @@ test("loadInitialContext: full tool-loop replay survives reshape", async () => {
     assert.equal(r.messages[1].content, null);
     assert.equal(r.messages[1].tool_calls.length, 1);
     assert.equal(r.messages[2].role, "tool");
-    assert.equal(r.messages[2].content, "# mp-harness\n");
+    assert.equal(r.messages[2].content, "# metaprompt-harness\n");
     assert.equal(r.messages[3].role, "assistant");
     assert.equal(r.messages[3].content, "Got it.");
   } finally {

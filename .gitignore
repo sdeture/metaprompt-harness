@@ -23,5 +23,5 @@ web/logs/
 .idea/
 *.swp
 
-# Local operator notes — household-side, must not ship.
+# Local notes for whoever maintains this checkout. Not part of the project.
 CLAUDE.md

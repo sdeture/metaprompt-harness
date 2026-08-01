@@ -5,7 +5,7 @@
  *   • FALSE POSITIVE — a ClaudeCode CLI window (ucomm=claude) whose prompt quoted
  *     a prompt that merely QUOTED the command matched it,
  *     and silenced every beat for that agent.
- *   • TRUE-BUT-STALE — a hung orphaned `node src/index.js .../claudeShores --visit`
+ *   • TRUE-BUT-STALE — a hung orphaned `node src/index.js .../SomeAgent --visit`
  *     (PPID 1) held the guard open for ~3.4 days.
  *
  * These tests pin the fixed behaviour of the pure guard helpers (no real
@@ -46,7 +46,7 @@ test("guard (a): real harness argv for the agent is detected", () => {
     true,
     "a genuine mid-run --rounds beat must block a second fire",
   );
-  // Relative `src/index.js` (run from inside mp-harness) is detected too.
+  // Relative `src/index.js` (run from inside the repo) is detected too.
   assert.equal(
     commandRunsHarnessFor(`node src/index.js ${AGENT} --rounds 1`, AGENT),
     true,

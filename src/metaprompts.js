@@ -25,7 +25,8 @@
 
 import { readFile, readdir } from "fs/promises";
 import { join, extname } from "path";
-import yaml from "js-yaml";
+// js-yaml 5 dropped the default export; import the named one.
+import { load as yamlLoad } from "js-yaml";
 
 /**
  * @returns {Promise<Array<{name: string, body: string, metaprompt_model?: object, response_model?: object}>>}
@@ -60,7 +61,7 @@ function parseFrontMatter(raw) {
   const match = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!match) return { frontMatter: {}, body: raw };
   try {
-    const frontMatter = yaml.load(match[1]) || {};
+    const frontMatter = yamlLoad(match[1]) || {};
     return { frontMatter, body: match[2] || "" };
   } catch {
     return { frontMatter: {}, body: raw };

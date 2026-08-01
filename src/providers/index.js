@@ -106,12 +106,24 @@ const ADAPTERS = {
  * Resolve provider config: defaults merged with per-agent overrides.
  */
 export function resolveProvider(name, configProviders = {}) {
-  const merged = {
-    ...DEFAULT_PROVIDERS[name],
-    ...(configProviders[name] || {}),
-  };
-  if (!merged) throw new Error(`Unknown provider: ${name}`);
-  if (!merged.baseUrl) throw new Error(`Provider ${name} requires a baseUrl`);
+  const override = configProviders[name];
+  const builtin = DEFAULT_PROVIDERS[name];
+  // Spreading undefined yields {}, so a plain truthiness check here can
+  // never fire — an unknown name has to be detected before the merge, or
+  // a typo'd provider reports a missing baseUrl the operator never had to
+  // configure and sends them looking in the wrong place.
+  if (!builtin && !override) {
+    throw new Error(
+      `Unknown provider: ${name}. Built in: ${Object.keys(DEFAULT_PROVIDERS).join(", ")}. ` +
+        `Anything else needs a "providers.${name}" block in config.json.`,
+    );
+  }
+  const merged = { ...builtin, ...(override || {}) };
+  if (!merged.baseUrl) {
+    throw new Error(
+      `Provider ${name} requires a baseUrl — set "providers.${name}.baseUrl" in config.json.`,
+    );
+  }
 
   // Resolve API key from env var or direct value.
   let apiKey;

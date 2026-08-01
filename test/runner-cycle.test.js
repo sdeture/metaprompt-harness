@@ -361,13 +361,13 @@ test("_handleIncomingMessage: external sender is tagged and attributed, never as
     responseContent: "Hi Claude!",
   });
 
-  await r._handleIncomingMessage("Hey, it's me.", "Claude (co-guardian)");
+  await r._handleIncomingMessage("Hey, it's me.", "Scout (agent)");
 
   const userMsg = r.context.get()[0];
-  assert.match(userMsg.content, /^\[From Claude \(co-guardian\)\] Hey, it's me\./);
+  assert.match(userMsg.content, /^\[From Scout \(agent\)\] Hey, it's me\./);
 
   const u = logged.find((e) => e.role === "user");
-  assert.equal(u.authoredBy, "Claude (co-guardian)");
+  assert.equal(u.authoredBy, "Scout (agent)");
   assert.equal(u.source, "direct-inbox");
 });
 

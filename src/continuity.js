@@ -118,7 +118,7 @@ export async function loadInitialContext({
  *
  * Why: replayed conversations may reference tools from a different harness
  * (e.g. ClaudeCode tool names — `Read`, `Bash`, `Agent`) that don't match the
- * mp-harness registry (`read`, `bash`, etc.). When a model sees its own
+ * harness tool registry (`read`, `bash`, etc.). When a model sees its own
  * history reference tools that aren't in the currently-advertised tools
  * array, some providers reject the call and others (GLM-5) fall back to
  * emitting native-format tool calls in `content` text. Either way the

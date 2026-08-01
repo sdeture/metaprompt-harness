@@ -38,7 +38,7 @@ function errOut(...args) {
 export function bannerStart(agentName, model) {
   out("");
   out(color("━".repeat(70), "gray"));
-  out(color(`◆ mp-harness — ${agentName}`, "bright"));
+  out(color(`◆ metaprompt-harness — ${agentName}`, "bright"));
   out(color(`  model: ${model}`, "dim"));
   out(color("━".repeat(70), "gray"));
   out("");

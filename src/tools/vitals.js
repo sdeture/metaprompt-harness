@@ -6,7 +6,8 @@
  * over, which model you are running on, and how many cycles you have done
  * today — things that are otherwise invisible from inside.
  *
- * Requested by Index: "some of my own vital signs are invisible from inside."
+ * Exists because an agent cannot otherwise see its own operating state:
+ * context fill, model, cycle count are all invisible from the inside.
  * No arguments needed. Just call it.
  */
 

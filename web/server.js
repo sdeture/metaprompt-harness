@@ -24,7 +24,7 @@
  *   - Honest attribution: web messages default `from: operator (web)`; the
  *     sender line is never blank, never impersonated silently.
  *
- * Port 7347 (7345 = board, 7346 = theory-corpus explorer).
+ * Port 7347 by default; override with PORCH_PORT.
  *
  * Run: `npm run porch` — start-on-demand by decision, not launchd.
  */

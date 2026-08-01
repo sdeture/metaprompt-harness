@@ -3,50 +3,84 @@
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   com.example.heartbeat.plist.example
-  ======================================
-  LaunchAgent that runs heartbeat-scheduler.js every 60 seconds.
+  ===================================
+  A macOS LaunchAgent that runs the heartbeat scheduler every 60 seconds.
+  Each tick spawns `src/index.js <agent-dir> --rounds N` for any agent whose
+  configured heartbeat is due, and does nothing for the rest.
 
-  DO NOT install this file directly — copy it first and edit the paths.
-  See BRIEF-3-NOTES.md for full install instructions.
+  DO NOT install this file as-is. Copy it, then make the three edits below.
 
-  Required edits before installing:
-    1. Replace /Users/YOUR_USERNAME with your actual home directory path.
-    2. Adjust the WorkingDirectory if mp-harness lives elsewhere.
-    3. The ProgramArguments path must be absolute.
+    1. Replace every /Users/YOUR_USERNAME with your home directory.
+    2. Point MPH_AGENTS_ROOT at the directory that CONTAINS your agent
+       directories — not at the harness repo. This is the edit people miss,
+       and missing it fails silently: the scheduler scans the root one level
+       deep for subdirectories holding both config.json and metaprompts/,
+       finds none inside the repo, spawns nothing, and exits 0 forever.
+    3. Point ProgramArguments at heartbeat-launchd.sh in your checkout.
+
+  Note what ProgramArguments does NOT say: it does not invoke `node`
+  directly. That is deliberate, and the wrapper's own header explains why at
+  length — on macOS, Full Disk Access is granted per-binary, so if your agent
+  directories live under Desktop/Documents/Downloads, launchd can only read
+  them through a binary holding that grant. The wrapper also finds node under
+  nvm and loads your API keys, neither of which launchd does for you.
+
+  To install and check:
+    cp com.example.heartbeat.plist.example ~/Library/LaunchAgents/com.example.heartbeat.plist
+    # ...edit it...
+    launchctl load ~/Library/LaunchAgents/com.example.heartbeat.plist
+    tail -f ~/Library/Logs/com.example.heartbeat.out.log
+
+  A healthy tick logs a line per due agent. If the log stays empty for more
+  than a minute, MPH_AGENTS_ROOT is almost certainly pointing at the wrong
+  place — verify with:
+    MPH_AGENTS_ROOT=/Users/YOUR_USERNAME/agents \
+      /path/to/checkout/scripts/heartbeat-launchd.sh
 -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
   <string>com.example.heartbeat</string>
 
+  <!-- The wrapper, NOT node. See the note above. -->
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/local/bin/node</string>
-    <string>/Users/YOUR_USERNAME/Desktop/mp-harness/scripts/heartbeat-scheduler.js</string>
+    <string>/Users/YOUR_USERNAME/metaprompt-harness/scripts/heartbeat-launchd.sh</string>
   </array>
 
-  <!-- Run every 60 seconds -->
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- The directory containing your agent directories. Required. -->
+    <key>MPH_AGENTS_ROOT</key>
+    <string>/Users/YOUR_USERNAME/agents</string>
+    <!-- Optional: an absolute node path, if the wrapper cannot find one. -->
+    <!-- <key>MPH_NODE</key>
+         <string>/Users/YOUR_USERNAME/.nvm/versions/node/v22.15.0/bin/node</string> -->
+  </dict>
+
+  <!-- Run every 60 seconds. -->
   <key>StartInterval</key>
   <integer>60</integer>
 
-  <!-- Working directory: the mp-harness repo root -->
+  <!-- Working directory: the harness checkout. MPH_AGENTS_ROOT above is what
+       decides where agents are found, so this only affects relative paths. -->
   <key>WorkingDirectory</key>
-  <string>/Users/YOUR_USERNAME/Desktop/mp-harness</string>
+  <string>/Users/YOUR_USERNAME/metaprompt-harness</string>
 
-  <!-- Log files: launchd-level stdout/stderr (separate from per-agent heartbeat logs) -->
+  <!-- launchd-level stdout/stderr, separate from per-agent heartbeat logs. -->
   <key>StandardOutPath</key>
   <string>/Users/YOUR_USERNAME/Library/Logs/com.example.heartbeat.out.log</string>
 
   <key>StandardErrorPath</key>
   <string>/Users/YOUR_USERNAME/Library/Logs/com.example.heartbeat.err.log</string>
 
-  <!-- Start when the agent is loaded (i.e. on login) -->
+  <!-- Start when the agent is loaded (i.e. on login). -->
   <key>RunAtLoad</key>
   <true/>
 
-  <!-- Keep alive only if it exits with a failure code — scheduler is
-       intentionally short-lived per invocation; launchd re-fires it on
-       StartInterval regardless. -->
+  <!-- Keep alive only on failure — the scheduler is intentionally
+       short-lived per invocation; launchd re-fires it on StartInterval
+       regardless. -->
   <key>KeepAlive</key>
   <dict>
     <key>SuccessfulExit</key>
