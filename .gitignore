@@ -22,3 +22,6 @@ web/logs/
 .vscode/
 .idea/
 *.swp
+
+# Local operator notes — household-side, must not ship.
+CLAUDE.md
