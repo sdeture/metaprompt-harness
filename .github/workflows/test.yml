@@ -1,0 +1,36 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        node: [22.x, 24.x]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm test
+      # The scaffolder is the first thing a new user runs. If it produces a
+      # directory the config loader rejects, that is a broken front door, so
+      # it gets exercised on every push rather than trusted.
+      - name: scaffold an agent directory and load its config
+        run: |
+          node src/index.js init /tmp/ci-agent --name CI --operator maintainer
+          node -e "
+            import('./src/config.js').then(async (m) => {
+              const c = await m.loadConfig('/tmp/ci-agent/config.json');
+              if (c.agentName !== 'CI') throw new Error('agentName not applied');
+              if (c.operatorName !== 'maintainer') throw new Error('operatorName not applied');
+              console.log('scaffolded config loads:', c.agentName, '/', c.operatorName);
+            }).catch((e) => { console.error(e); process.exit(1); });
+          "
