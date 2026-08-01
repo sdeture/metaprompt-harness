@@ -1,5 +1,7 @@
 # metaprompt-harness
 
+[![test](https://github.com/sdeture/metaprompt-harness/actions/workflows/test.yml/badge.svg)](https://github.com/sdeture/metaprompt-harness/actions/workflows/test.yml)
+
 A Node runtime for long-running LLM agents that author their own prompts.
 
 Each cycle, the harness supplies a *metaprompt* describing what kind of prompt to write. The model writes that prompt. The model is then called again, with tools, to answer it. The metaprompt and its authoring response are dropped from active context and archived; only the chosen prompt and its answer persist.
@@ -400,7 +402,7 @@ Things that are true, that you would otherwise find out the hard way.
 npm test
 ```
 
-304 tests across 22 files on `node:test`, with no external test dependencies. They run serially (`--test-concurrency=1`) because several suites exercise filesystem state.
+304 tests across 22 files on `node:test`, with no external test dependencies. CI runs them on Linux and macOS against Node 22 and 24 on every push, and separately scaffolds an agent directory and loads its config — a broken front door should not be trust-based. They run serially (`--test-concurrency=1`) because several suites exercise filesystem state.
 
 A regression suite is kept for each production failure this harness has actually hit, and each is named for the mechanism rather than the date: `test/wake-guard.test.js` (context wedged by an unevictable oversized message), `test/scheduler-guard.test.js` (a scheduler's already-running guard false-matching an unrelated process, silently stopping agents from waking for days), `test/message-safety.test.js` (empty-content provider rejections), `test/silent-failure-guards.test.js` (an empty tool allowlist granting every tool; a zero-cycle run exiting 0; deterministic config errors retried as if transient). If you hit a new one, that is the pattern to follow.
 
